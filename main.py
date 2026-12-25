@@ -64,7 +64,7 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "diario"
     if cmd == "diagnostico":
         print(coleta.diagnostico())
-            elif cmd == "conferir":
+    elif cmd == "conferir":
         conferir()
     elif cmd == "gerar":
         gerar()
