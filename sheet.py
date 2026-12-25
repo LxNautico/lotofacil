@@ -1,6 +1,7 @@
 """Acesso à planilha no Google Sheets (VerificadorSor V2.0)."""
 import json, os, re
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import gspread
 from google.oauth2.service_account import Credentials
@@ -9,9 +10,15 @@ SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
 ABA_HIST, ABA_JOGOS = "LOTOFÁCIL", "VerificadorSorteio"
 ABA_CONF, ABA_MSG = "Conferencias", "Mensagens"
 
+FUSO = ZoneInfo("America/Sao_Paulo")
+
 L_JOGO_INI, L_JOGO_FIM = 4, 23          # 20 jogos
 COL_JOGO_INI, COL_JOGO_FIM = 2, 26      # B..Z  (dezenas 1..25)
 COL_RES_INI, COL_RES_FIM = 28, 42       # AB..AP (15 dezenas do resultado)
+
+
+def _agora():
+    return datetime.now(FUSO).strftime("%d/%m/%Y %H:%M")
 
 
 def abrir():
@@ -93,7 +100,7 @@ def gravar_resultado(p, dezenas):
 
 def registrar_conferencia(p, concurso, jogos, resultado):
     ws = _aba(p, ABA_CONF, ["concurso", "jogo", "pontos", "faixa", "data_hora"])
-    agora = datetime.now().strftime("%d/%m/%Y %H:%M")
+    agora = _agora()
     faixas = {15: "15 acertos", 14: "14 acertos", 13: "13 acertos",
               12: "12 acertos", 11: "11 acertos"}
     linhas = []
@@ -103,6 +110,7 @@ def registrar_conferencia(p, concurso, jogos, resultado):
     ws.append_rows(linhas, value_input_option="USER_ENTERED")
 
 
-def registrar_mensagem(p, concurso, texto):
-    ws = _aba(p, ABA_MSG, ["concurso", "texto", "enviado_em"])
-    ws.append_row([concurso, texto, datetime.now().strftime("%d/%m/%Y %H:%M")])
+def registrar_mensagem(p, concurso, texto, enviado=False):
+    ws = _aba(p, ABA_MSG, ["concurso", "texto", "enviado_em", "canal"])
+    ws.append_row([concurso, texto, _agora(), "telegram" if enviado else "não enviado"],
+                  value_input_option="USER_ENTERED")
