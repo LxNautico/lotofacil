@@ -8,7 +8,7 @@ on:
       acao:
         description: 'Ação a executar (diario = conferir + gerar)'
         type: choice
-        options: [diario, conferir, gerar, diagnostico]
+        options: [diario, conferir, gerar, diagnostico, teste]
         default: diario
 
 concurrency:
