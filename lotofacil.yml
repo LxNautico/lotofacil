@@ -1,0 +1,38 @@
+name: lotofacil
+on:
+  schedule:
+    - cron: '0 0 * * *'          # 21h de Brasília
+  workflow_dispatch:
+    inputs:
+      acao:
+        type: choice
+        options: [diario, conferir, gerar]
+        default: diario
+
+concurrency:
+  group: lotofacil
+  cancel-in-progress: false
+
+jobs:
+  rodar:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -r requirements.txt
+      - name: Executar
+        run: python main.py ${{ inputs.acao || 'diario' }}
+        env:
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CREDENTIALS }}
+          EVOLUTION_URL: ${{ secrets.EVOLUTION_URL }}
+          EVOLUTION_INSTANCE: ${{ secrets.EVOLUTION_INSTANCE }}
+          EVOLUTION_KEY: ${{ secrets.EVOLUTION_KEY }}
+          WHATSAPP_DESTINO: ${{ secrets.WHATSAPP_DESTINO }}
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "resultado"
+          file_pattern: resultado.json

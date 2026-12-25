@@ -1,0 +1,75 @@
+"""Robô diário: sincroniza o histórico, confere, avisa no WhatsApp e gera os jogos seguintes."""
+import json, sys
+from datetime import datetime
+
+import coleta, motor, sheet
+from conferir import montar_mensagem
+from whatsapp import enviar
+
+ARQ = "resultado.json"
+
+
+def _publicar(payload):
+    payload["atualizado_em"] = datetime.now().isoformat(timespec="seconds")
+    with open(ARQ, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+
+
+def _sincronizar(p):
+    hist = sheet.ler_historico(p)
+    ultimo = hist[-1]["concurso"]
+    atual = coleta.ultimo()
+    if atual["concurso"] > ultimo:
+        novos = coleta.baixar(ultimo + 1, atual["concurso"])
+        sheet.acrescentar_historico(p, novos)
+        hist = sorted(hist + novos, key=lambda h: h["concurso"])
+    return hist
+
+
+def conferir(p=None, hist=None):
+    p, hist = p or sheet.abrir(), hist
+    hist = hist or _sincronizar(p)
+    alvo, jogos = sheet.ler_concurso_aposta(p), sheet.ler_jogos(p)
+    if not alvo or not jogos:
+        return _publicar({"status": "ok", "acao": "conferir",
+                          "mensagem": "Não há apostas registradas na planilha."})
+    if alvo > hist[-1]["concurso"]:
+        return _publicar({"status": "ok", "acao": "conferir",
+                          "mensagem": f"O concurso {alvo} ainda não foi sorteado."})
+    sorteio = next((h for h in hist if h["concurso"] == alvo), None) or coleta.baixar(alvo, alvo)[0]
+    texto = montar_mensagem(alvo, sorteio["data"], sorteio["dezenas"], jogos, sorteio.get("rateio"))
+    sheet.gravar_resultado(p, sorteio["dezenas"])
+    sheet.registrar_conferencia(p, alvo, jogos, sorteio["dezenas"])
+    enviado = enviar(texto)
+    if enviado:
+        sheet.registrar_mensagem(p, alvo, texto)
+    melhor = max(len(set(j) & set(sorteio["dezenas"])) for j in jogos)
+    return _publicar({"status": "ok", "acao": "conferir", "concurso": alvo,
+                      "data": sorteio["data"], "melhor": melhor,
+                      "whatsapp": enviado, "mensagem": texto})
+
+
+def gerar(p=None, hist=None):
+    p, hist = p or sheet.abrir(), hist
+    hist = hist or _sincronizar(p)
+    alvo = hist[-1]["concurso"] + 1
+    jogos = motor.gerar_jogos(hist, qtd=20, seed=alvo)
+    sheet.gravar_jogos(p, jogos, alvo)
+    texto = (f"🍀 Lotofácil — jogos para o concurso {alvo}\n\n" +
+             "\n".join(f"Jogo {i}: " + " - ".join(f"{d:02d}" for d in j)
+                       for i, j in enumerate(jogos, 1)))
+    return _publicar({"status": "ok", "acao": "gerar", "concurso": alvo,
+                      "jogos": jogos, "mensagem": texto})
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "diario"
+    if cmd == "conferir":
+        conferir()
+    elif cmd == "gerar":
+        gerar()
+    else:
+        p = sheet.abrir()
+        h = _sincronizar(p)
+        conferir(p, h)
+        gerar(p, h)
