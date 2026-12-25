@@ -17,12 +17,12 @@ def _publicar(payload):
 
 def _sincronizar(p):
     hist = sheet.ler_historico(p)
-    ultimo = hist[-1]["concurso"]
-    atual = coleta.ultimo()
-    if atual["concurso"] > ultimo:
-        novos = coleta.baixar(ultimo + 1, atual["concurso"])
-        sheet.acrescentar_historico(p, novos)
-        hist = sorted(hist + novos, key=lambda h: h["concurso"])
+    ultimo = hist[-1]["concurso"] if hist else 0
+    atual = coleta.ultimo()["concurso"]
+    if atual > ultimo:
+        registros = coleta.novos(ultimo, atual)
+        sheet.acrescentar_historico(p, registros)
+        hist = sorted(hist + registros, key=lambda h: h["concurso"])
     return hist
 
 
@@ -61,10 +61,11 @@ def gerar(p=None, hist=None):
     return _publicar({"status": "ok", "acao": "gerar", "concurso": alvo,
                       "jogos": jogos, "mensagem": texto})
 
-
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "diario"
-    if cmd == "conferir":
+    if cmd == "diagnostico":
+        print(coleta.diagnostico())
+    elif cmd == "conferir":
         conferir()
     elif cmd == "gerar":
         gerar()
