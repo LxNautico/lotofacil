@@ -1,16 +1,18 @@
-"""Robô diário: sincroniza o histórico, confere, avisa no WhatsApp e gera os jogos seguintes."""
+"""Robô diário: sincroniza o histórico, confere, avisa no Telegram e gera os jogos seguintes."""
 import json, sys
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import coleta, motor, sheet
 from conferir import montar_mensagem
 from telegram import enviar_telegram
 
 ARQ = "resultado.json"
+FUSO = ZoneInfo("America/Sao_Paulo")
 
 
 def _publicar(payload):
-    payload["atualizado_em"] = datetime.now().isoformat(timespec="seconds")
+    payload["atualizado_em"] = datetime.now(FUSO).isoformat(timespec="seconds")
     with open(ARQ, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
 
@@ -26,16 +28,34 @@ def _sincronizar(p):
     return hist
 
 
+def _ja_conferido(p, concurso):
+    ws = sheet._aba(p, sheet.ABA_CONF,
+                    ["concurso", "jogo", "pontos", "faixa", "data_hora"])
+    return any(str(v).strip() == str(concurso) for v in ws.col_values(1)[1:])
+
+
 def conferir(p=None, hist=None):
     p, hist = p or sheet.abrir(), hist
     hist = hist or _sincronizar(p)
     alvo, jogos = sheet.ler_concurso_aposta(p), sheet.ler_jogos(p)
+    ultimo_sorteado = hist[-1]["concurso"] if hist else 0
+
     if not alvo or not jogos:
         return _publicar({"status": "ok", "acao": "conferir",
                           "mensagem": "Não há apostas registradas na planilha."})
-    if alvo > hist[-1]["concurso"]:
+    if alvo > ultimo_sorteado:
         return _publicar({"status": "ok", "acao": "conferir",
                           "mensagem": f"O concurso {alvo} ainda não foi sorteado."})
+    if alvo < ultimo_sorteado:
+        return _publicar({"status": "ok", "acao": "conferir", "concurso": alvo,
+                          "mensagem": f"A planilha aponta o concurso {alvo}, mas o último "
+                                      f"sorteado é {ultimo_sorteado}. Gere os jogos do "
+                                      f"próximo concurso antes de conferir."})
+    if _ja_conferido(p, alvo):
+        return _publicar({"status": "ok", "acao": "conferir", "concurso": alvo,
+                          "mensagem": f"O concurso {alvo} já foi conferido. "
+                                      f"Veja a aba Conferencias."})
+
     sorteio = next((h for h in hist if h["concurso"] == alvo), None) or coleta.baixar(alvo, alvo)[0]
     texto = montar_mensagem(alvo, sorteio["data"], sorteio["dezenas"], jogos, sorteio.get("rateio"))
     sheet.gravar_resultado(p, sorteio["dezenas"])
@@ -72,7 +92,7 @@ if __name__ == "__main__":
         ok = enviar_telegram("🍀 Teste do bot Lotofácil: conexão OK.")
         print("Telegram:", "enviado" if ok else "falhou — confira TELEGRAM_TOKEN e TELEGRAM_CHAT_ID")
     else:
-        p = sheet.abrir()        
+        p = sheet.abrir()
         h = _sincronizar(p)
         conferir(p, h)
         gerar(p, h)
