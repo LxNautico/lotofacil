@@ -1,38 +1,72 @@
 name: lotofacil
+
 on:
   schedule:
-    - cron: '0 0 * * *'          # 21h de Brasília
+    - cron: '0 0 * * *'          # 00h UTC = 21h de Brasília
   workflow_dispatch:
     inputs:
       acao:
+        description: 'Ação a executar (diario = conferir + gerar)'
         type: choice
-        options: [diario, conferir, gerar]
+        options: [diario, conferir, gerar, diagnostico]
         default: diario
 
 concurrency:
   group: lotofacil
   cancel-in-progress: false
 
+permissions:
+  contents: write
+
 jobs:
   rodar:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
-      - run: pip install -r requirements.txt
-      - name: Executar
-        run: python main.py ${{ inputs.acao || 'diario' }}
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Teste de rede (DNS)
+        run: |
+          python - <<'PY'
+          import socket
+          hosts = (
+              "servicebus2.caixa.gov.br",
+              "loteriascaixa-api.herokuapp.com",
+              "raw.githubusercontent.com",
+              "sheets.googleapis.com",
+          )
+          for host in hosts:
+              try:
+                  print("OK   ", host, socket.gethostbyname(host))
+              except Exception as exc:
+                  print("FALHA", host, type(exc).__name__, exc)
+          PY
+
+      - name: Dependências
+        run: pip install -r requirements.txt
+
+      - name: Executar robô
         env:
+          ACAO: ${{ github.event.inputs.acao || 'diario' }}
           SHEET_ID: ${{ secrets.SHEET_ID }}
           GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CREDENTIALS }}
           EVOLUTION_URL: ${{ secrets.EVOLUTION_URL }}
           EVOLUTION_INSTANCE: ${{ secrets.EVOLUTION_INSTANCE }}
           EVOLUTION_KEY: ${{ secrets.EVOLUTION_KEY }}
           WHATSAPP_DESTINO: ${{ secrets.WHATSAPP_DESTINO }}
-      - uses: stefanzweifel/git-auto-commit-action@v5
+        run: python main.py "$ACAO"
+
+      - name: Preservar resultado.json
+        uses: stefanzweifel/git-auto-commit-action@v5
         with:
-          commit_message: "resultado"
+          commit_message: "resultado: atualização automática"
           file_pattern: resultado.json
+          commit_user_name: lotofacil-bot
+          commit_user_email: actions@users.noreply.github.com
