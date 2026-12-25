@@ -61,6 +61,8 @@ jobs:
           EVOLUTION_INSTANCE: ${{ secrets.EVOLUTION_INSTANCE }}
           EVOLUTION_KEY: ${{ secrets.EVOLUTION_KEY }}
           WHATSAPP_DESTINO: ${{ secrets.WHATSAPP_DESTINO }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python main.py "$ACAO"
 
       - name: Preservar resultado.json
