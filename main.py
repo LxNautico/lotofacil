@@ -4,7 +4,7 @@ from datetime import datetime
 
 import coleta, motor, sheet
 from conferir import montar_mensagem
-from whatsapp import enviar
+from telegram import enviar_telegram
 
 ARQ = "resultado.json"
 
@@ -40,13 +40,12 @@ def conferir(p=None, hist=None):
     texto = montar_mensagem(alvo, sorteio["data"], sorteio["dezenas"], jogos, sorteio.get("rateio"))
     sheet.gravar_resultado(p, sorteio["dezenas"])
     sheet.registrar_conferencia(p, alvo, jogos, sorteio["dezenas"])
-    enviado = enviar(texto)
-    if enviado:
-        sheet.registrar_mensagem(p, alvo, texto)
+    enviado = enviar_telegram(texto)
+    sheet.registrar_mensagem(p, alvo, texto, enviado)
     melhor = max(len(set(j) & set(sorteio["dezenas"])) for j in jogos)
     return _publicar({"status": "ok", "acao": "conferir", "concurso": alvo,
                       "data": sorteio["data"], "melhor": melhor,
-                      "whatsapp": enviado, "mensagem": texto})
+                      "telegram": enviado, "mensagem": texto})
 
 
 def gerar(p=None, hist=None):
@@ -65,12 +64,15 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "diario"
     if cmd == "diagnostico":
         print(coleta.diagnostico())
-    elif cmd == "conferir":
+            elif cmd == "conferir":
         conferir()
     elif cmd == "gerar":
         gerar()
+    elif cmd == "teste":
+        ok = enviar_telegram("🍀 Teste do bot Lotofácil: conexão OK.")
+        print("Telegram:", "enviado" if ok else "falhou — confira TELEGRAM_TOKEN e TELEGRAM_CHAT_ID")
     else:
-        p = sheet.abrir()
+        p = sheet.abrir()        
         h = _sincronizar(p)
         conferir(p, h)
         gerar(p, h)
