@@ -37,15 +37,41 @@ def _aba(p, nome, cabecalho=None):
         return ws
 
 
+def _dezenas(celulas):
+    """Converte células em dezenas 1..25, ignorando vazios, textos e datas.
+
+    Protege contra linhas fora do padrão (data/texto no lugar da dezena),
+    que antes derrubavam ler_historico com ValueError.
+    """
+    saida = []
+    for x in celulas:
+        s = str(x).strip()
+        if not s:
+            continue
+        try:
+            v = int(float(s.replace(",", ".")))
+        except ValueError:
+            continue
+        if 1 <= v <= 25:
+            saida.append(v)
+    return sorted(saida)
+
+
 def ler_historico(p):
     ws = p.worksheet(ABA_HIST)
     hist = []
     for row in ws.get("A2:Q"):
         if not row or not str(row[0]).strip():
             continue
-        dz = sorted(int(float(x)) for x in row[2:17] if str(x).strip())
+        try:
+            concurso = int(float(str(row[0]).strip()))
+        except ValueError:
+            continue
+        dz = _dezenas(row[2:17])
         if len(dz) == 15:
-            hist.append({"concurso": int(float(row[0])), "data": row[1], "dezenas": dz})
+            hist.append({"concurso": concurso,
+                         "data": row[1] if len(row) > 1 else "",
+                         "dezenas": dz})
     return hist
 
 
@@ -68,7 +94,7 @@ def ler_jogos(p):
     ws = p.worksheet(ABA_JOGOS)
     jogos = []
     for row in ws.get(f"B{L_JOGO_INI}:Z{L_JOGO_FIM}"):
-        dz = sorted(int(float(x)) for x in row if str(x).strip())
+        dz = _dezenas(row)
         if len(dz) == 15:
             jogos.append(dz)
     return jogos
@@ -76,7 +102,7 @@ def ler_jogos(p):
 
 def ler_concurso_aposta(p):
     texto = p.worksheet(ABA_JOGOS).acell("AB1").value or ""
-    m = re.search(r"(\d{3,})", texto)
+    m = re.search(r"(\d{3,})", str(texto))
     return int(m.group(1)) if m else None
 
 
