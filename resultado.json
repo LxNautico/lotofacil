@@ -1,6 +1,8 @@
 {
   "status": "ok",
   "acao": "conferir",
-  "mensagem": "O concurso 3864 ainda não foi sorteado.",
-  "atualizado_em": "2026-12-27T11:44:00-03:00"
+  "concurso": 3864,
+  "pendente": true,
+  "mensagem": "O concurso 3864 ainda não teve resultado divulgado. O robô continua verificando.",
+  "atualizado_em": "2026-12-28T08:58:35-03:00"
 }
