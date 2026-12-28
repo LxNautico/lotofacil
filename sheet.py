@@ -100,7 +100,7 @@ def ler_jogos(p):
     return jogos
 
 
-def ler_concurso_aposta(p):
+def ler_concurso_apostado(p):
     texto = p.worksheet(ABA_JOGOS).acell("AB1").value or ""
     m = re.search(r"(\d{3,})", str(texto))
     return int(m.group(1)) if m else None
